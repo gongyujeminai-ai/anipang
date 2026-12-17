@@ -85,6 +85,7 @@ details ul{margin:6px 0 8px;padding-left:18px}
 <li>폰을 거치대에 고정하고 격자를 한 번 맞추면 끝이에요. 피버 게이지 막대가 화면에 같이 보여야 피버를 자동으로 알아채요.</li>
 <li>남은 이동 수를 한 번 넣어 두면, 판이 바뀔 때마다 자동으로 1씩 줄어요. 어긋나면 −/+로 고치세요.</li>
 <li>피버 남은 횟수가 화면의 "피버 N회"와 다르면 −/+로 맞춰 주세요.</li>
+<li>분홍 점선 원은 읽기가 확실하지 않은 칸이에요. 추천은 이런 칸이 끼면 점수를 깎아서 계산해요. 추천대로 했는데 안 터지면 자동으로 알아채고 그 칸들을 의심해요.</li>
 <li>잘못 읽은 칸은 일시정지 후 눌러서 고치세요. 고친 칸은 이 기기에서 학습돼서 다음부터 더 잘 읽어요.</li>
 <li>새로 떨어질 블록은 알 수 없어서, 그 부분은 평균값으로 어림해요.</li>
 </ul>
@@ -113,7 +114,7 @@ const cv=$('cv'),ctx=cv.getContext('2d');
 const base=document.createElement('canvas'),bctx=base.getContext('2d',{willReadFrequently:true});
 const video=document.createElement('video');video.muted=true;video.playsInline=true;video.setAttribute('playsinline','');video.setAttribute('muted','');
 let b=new Array(NN).fill(0),qc=new Array(NN).fill(4),unsure=[],feats=[],plan=[],pix=null,corners=null,drag=-1,running=false,paused=false,wake=null;
-let lastSig='',stableSig='',stableB=null,gauge=null,fmode='auto',fever=false,feverLeft=0,prevFull=false,edited=new Set();
+let lastRec=null,lastSig='',stableSig='',stableB=null,gauge=null,fmode='auto',fever=false,feverLeft=0,prevFull=false,edited=new Set();
 const KEY='sinsu-live-corners';
 const defCorners=()=>{const a=cv.width*.4/cv.height;return[[.1,.5-a],[.9,.5-a],[.9,.5+a],[.1,.5+a]]};
 const loadC=()=>{try{const s=JSON.parse(localStorage.getItem(KEY));if(Array.isArray(s)&&s.length===4)return s}catch(e){}return null};
@@ -150,15 +151,27 @@ function knn(x){
   }
   const sc={};let tot=0;best.forEach(([d,y])=>{if(y<0)return;const w=1/(Math.sqrt(d)+1e-3);sc[y]=(sc[y]||0)+w;tot+=w});
   let k=0,m=-1;for(const y in sc)if(sc[y]>m){m=sc[y];k=+y}
-  return[k,m/tot];
+  return[k,m/tot,Math.sqrt(best[0][0])];
 }
 function rainbowColor(x){let k=4,bd=1e9;CENT.forEach((c,j)=>{let d=0;CB.forEach((bb,i)=>{for(let q=0;q<3;q++){const e=x[bb*3+q]-c[i*3+q];d+=e*e}});if(d<bd){bd=d;k=j}});return k}
+let hist=[],conf=new Array(NN).fill(1),suspect=new Set();
 function readBoard(){
   const W=cv.width,H=cv.height,C=px();
-  feats=[];unsure=[];
+  feats=[];const cur=[];
   for(let r=0;r<N;r++)for(let c=0;c<N;c++){
-    const x=cellFeat(r,c,C,W,H),[k,conf]=knn(x),i=r*N+c;
-    feats.push(x);b[i]=k;unsure.push(conf<.67);qc[i]=k===8?rainbowColor(x):k;
+    const x=cellFeat(r,c,C,W,H),[k,sh,nd]=knn(x);
+    feats.push(x);cur.push({k,c:sh*Math.max(.3,Math.min(1,1-(nd-25)/40)),q:k===8?rainbowColor(x):k});
+  }
+  if(hist.length){let d=0;for(let i=0;i<NN;i++)if(cur[i].k!==b[i])d++;if(d>=6)hist=[]}
+  hist.push(cur);if(hist.length>4)hist.shift();
+  unsure=[];
+  for(let i=0;i<NN;i++){
+    const cnt={};hist.forEach(h=>{const e=h[i];cnt[e.k]=(cnt[e.k]||0)+e.c});
+    let k=0,m=-1,tot=0;for(const t in cnt){tot+=cnt[t];if(cnt[t]>m){m=cnt[t];k=+t}}
+    const last=hist.filter(h=>h[i].k===k).pop()[i];
+    b[i]=k;qc[i]=k===8?last.q:k;
+    conf[i]=(m/tot)*(m/hist.length)*(suspect.has(i)?.5:1);
+    unsure.push(conf[i]<.6);
   }
 }
 function readGauge(){
@@ -223,15 +236,15 @@ function actions(S,free){
       const B=S.b.slice(),Q=S.q.slice();[B[i],B[j]]=[B[j],B[i]];[Q[i],Q[j]]=[Q[j],Q[i]];
       const m=matches(B,Q);
       if(!m.set.size){if(free)out.push({k:'swap',free:true,i,j,B,Q,total:0,chain:0,made:[],waves:[],pts:0});continue}
-      const res=resolve(B,Q,m.set);res.made.push(...m.made);
-      out.push({k:'swap',i,j,B,Q,...res});
+      const cells=[...m.set];const res=resolve(B,Q,m.set);res.made.push(...m.made);
+      out.push({k:'swap',i,j,B,Q,cells,...res});
     }
     if(S.b[i]>=5){const B=S.b.slice(),Q=S.q.slice();out.push({k:'tap',i,B,Q,...resolve(B,Q,[i])})}
   }
   return out;
 }
 const SPV=t=>t===7?9:t===8?8:7;
-const SPT={5:10,6:10,7:11,8:14},KAP=1.5;
+const SPT={5:9,6:9,7:10,8:12},KAP=1;
 const nSpec=B=>B.reduce((t,x)=>t+(x>=5?1:0),0);
 const tapOK=(S,a)=>a.k!=='tap'||S.fever||(S.ml!==null&&S.ml<=nSpec(S.b)+1)||(S.g+a.total>=50&&(S.ml===null||S.ml>=6));
 let AVG=5;const GAM=.85,GAVG=4.5;
@@ -292,7 +305,10 @@ function think(){
   let cand=sw.slice(0,8).concat(taps.filter(a=>tapOK(S,a)));
   if(!cand.length)cand=taps.length?taps:acts.filter(a=>a.free).slice(0,8);
   const D=Math.min(ml===null?3:Math.max(1,ml),3);
-  const ev=(a,d)=>{const [n,g,mv]=step(S,a);return{...a,val:g+GAM*search(n,d,mv)+a.pts*.05+(a.i/N|0)*.01}};
+  const ev=(a,d)=>{const [n,g,mv]=step(S,a);const v=g+GAM*search(n,d,mv);
+    const inv=a.k==='tap'?[a.i]:[a.i,a.j,...(a.cells||[])];let p=1;new Set(inv).forEach(i=>{p*=Math.max(.2,Math.min(1,conf[i]))});
+    const waste=g+AVG*(S.fever?5:1)*1.5;
+    return{...a,p,val:v-(1-p)*waste+a.pts*.05+(a.i/N|0)*.01}};
   plan=cand.map(a=>ev(a,D-1));
   plan.sort((p,q)=>q.val-p.val);
   const top=plan[0];
@@ -312,6 +328,8 @@ function overlay(){
   ctx.lineCap='round';ctx.lineJoin='round';ctx.lineWidth=lw;ctx.strokeStyle='rgba(255,201,40,.8)';
   for(let k=0;k<=N;k++){line(pt(k/N,0,C),pt(k/N,1,C));line(pt(0,k/N,C),pt(1,k/N,C))}
   ctx.setLineDash([lw*3,lw*3]);ctx.strokeStyle='rgba(255,201,40,.55)';line(pt(-.07,-.62/N,C),pt(1.07,-.62/N,C));ctx.setLineDash([]);
+  {const d0=Math.hypot(C[1][0]-C[0][0],C[1][1]-C[0][1])/N;ctx.setLineDash([lw*2,lw*2]);ctx.lineWidth=lw*1.5;ctx.strokeStyle='#ff8ad8';
+   for(let i=0;i<NN;i++)if(unsure[i]){const p=ctr(i,C);ctx.beginPath();ctx.arc(p[0],p[1],d0*.3,0,7);ctx.stroke()}ctx.setLineDash([])}
   const m=plan[0];
   if(m){
     const a=ctr(m.i,C),d=Math.hypot(C[1][0]-C[0][0],C[1][1]-C[0][1])/N;
@@ -338,6 +356,7 @@ function desc(m){
   const extra=[`약 ${m.total}칸 · 예상 +${(20*m.pts*(fever?5:1)).toLocaleString()}점`];
   if(m.waves.length>1)extra.push(`연쇄 ${m.waves.length}단`);
   if(m.chain>1)extra.push(`특수 블록 ${m.chain}개 연쇄`);
+  if(m.p!==undefined&&m.p<.7)extra.push('판 읽기 확실도 낮음');
   const made=[...new Set(m.made)].map(k=>NAMES[k]);if(made.length)extra.push(`${made.join('·')} 생성`);
   if(m.k==='tap')return{main:`${r}행 ${c}열 ${NAMES[t]} 누르기`,sub:extra.join(' · ')};
   const down=m.j-m.i===N;
@@ -357,7 +376,7 @@ function reason(m){
   return nsp?'특수 블록은 피버 때까지 아껴 두기':'';
 }
 function render(){
-  const m=plan[0],hl=new Set(m?[m.i,m.k==='swap'?m.j:-1]:[]);
+  const m=plan[0];lastRec=m||null;const hl=new Set(m?[m.i,m.k==='swap'?m.j:-1]:[]);
   $('grid').innerHTML=b.map((t,i)=>`<button type="button" class="cell${unsure[i]?' u':''}${hl.has(i)?' hl':''}${edited.has(i)?' ed':''}" data-i="${i}" style="background:${t===8?FILL[qc[i]]+';box-shadow:inset 0 0 0 3px #ff8ad8':FILL[t]}${t===0||t===7?';color:#fff':''}" aria-label="${(i/N|0)+1}행 ${i%N+1}열 ${NAMES[t]}">${SHORT[t]}</button>`).join('');
   const bn=$('banner');bn.hidden=false;bn.classList.toggle('fever',fever);bn.innerHTML='';
   if(m){const d=desc(m);bn.append(d.main);const sm=document.createElement('small');sm.textContent=[d.sub,reason(m)].filter(Boolean).join(' · ');bn.append(sm)}
@@ -383,7 +402,15 @@ function tick(){
     readBoard();gauge=readGauge();
     const sig=b.join(',');
     if(sig===lastSig&&sig!==stableSig){
-      if(stableB){let diff=0;for(let i=0;i<NN;i++)if(stableB[i]!==b[i])diff++;if(diff>=4)onMove()}
+      if(stableB){
+        const ch=[];for(let i=0;i<NN;i++)if(stableB[i]!==b[i])ch.push(i);
+        if(ch.length>=4){onMove();suspect.clear()}
+        else if(ch.length===2&&stableB[ch[0]]===b[ch[1]]&&stableB[ch[1]]===b[ch[0]]&&(ch[1]-ch[0]===1||ch[1]-ch[0]===N)){
+          onMove();
+          if(lastRec&&lastRec.k==='swap'){[lastRec.i,lastRec.j,...(lastRec.cells||[])].forEach(i=>suspect.add(i));
+            $('status').textContent='방금 이동은 안 터졌어요. 판을 잘못 읽은 칸이 있을 수 있어요(분홍 점선). 일시정지 후 확인해 주세요.'}
+        }
+      }
       stableB=b.slice();stableSig=sig;
       updateFever(gauge!==null&&gauge>=49);think();render();
     }else if(sig===stableSig){const was=fever;updateFever(gauge!==null&&gauge>=49);if(was!==fever){think();render()}else{$('fstate').textContent=(gauge===null?'게이지 안 보임':`게이지 ≈${gauge}/50`)+(fever?' · 피버 중':'');$('flv').textContent=fever?Math.max(0,feverLeft):0}}
