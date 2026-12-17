@@ -231,6 +231,7 @@ function actions(S,free){
   return out;
 }
 const SPV=t=>t===7?9:t===8?8:7;
+const SPT={5:10,6:10,7:11,8:14},KAP=1.5;
 const nSpec=B=>B.reduce((t,x)=>t+(x>=5?1:0),0);
 const tapOK=(S,a)=>a.k!=='tap'||S.fever||(S.ml!==null&&S.ml<=nSpec(S.b)+1)||(S.g+a.total>=50&&(S.ml===null||S.ml>=6));
 let AVG=5;const GAM=.85,GAVG=4.5;
@@ -244,8 +245,8 @@ function greedyTaps(S){
   return out;
 }
 const sum=a=>a.reduce((t,x)=>t+x,0);
-function terminal(S,extra=0){
-  let taps=greedyTaps(S);if(extra)taps.push(extra);
+function terminal(S,extra=[]){
+  let taps=greedyTaps(S).concat(extra);
   taps=taps.filter(t=>t>AVG).sort((p,q)=>q-p);
   let ml=S.ml===null?30:S.ml;if(ml<=0)return 0;
   let g=S.g,fev=S.fever,fl=S.fl;const slots=[];
@@ -261,15 +262,15 @@ function terminal(S,extra=0){
 function step(S,a){
   const N2={b:a?a.B:S.b,q:a?a.Q:S.q,g:S.g,fever:S.fever,fl:S.fl,ml:S.ml===null?null:S.ml-1};
   let gain=0,g=S.g,fev=S.fever,started=false;
-  if(!a){gain=AVG*(fev?5:1);if(!fev){g+=GAVG;if(g>=50){fev=true;started=true}}}
+  if(!a){gain=AVG*(fev?5:1);if(!fev){gain+=GAVG*KAP;g+=GAVG;if(g>=50){fev=true;started=true}}}
   else a.waves.forEach((w,k)=>{
     gain+=w*WM(k)*(fev?5:1);
-    if(!fev&&!a.free){g+=w;if(g>=50){fev=true;started=true}}
+    if(!fev&&!a.free){gain+=w*KAP;g+=w;if(g>=50){fev=true;started=true}}
   });
   if(S.fever){N2.fl=S.fl-1;if(N2.fl<=0){N2.fever=false;N2.g=0}}
   else if(started){N2.fever=true;N2.fl=5;N2.g=50}
   else N2.g=g;
-  const madeV=a?a.made.reduce((t,k)=>t+SPV(k),0)*.7:0;
+  const madeV=a?a.made.map(k=>SPT[k]):[];
   return[N2,gain,madeV];
 }
 function search(S,d,madeV){
@@ -278,7 +279,7 @@ function search(S,d,madeV){
   const sw=acts.filter(a=>a.k==='swap').sort((p,q)=>q.pts-p.pts).slice(0,3);
   acts=sw.concat(acts.filter(a=>a.k==='tap'&&tapOK(S,a)));
   let best=-1e9;
-  for(const a of acts.concat([null])){const [n,g,mv]=step(S,a);const v=g+GAM*search(n,d-1,madeV+mv);if(v>best)best=v}
+  for(const a of acts.concat([null])){const [n,g,mv]=step(S,a);const v=g+GAM*search(n,d-1,madeV.concat(mv));if(v>best)best=v}
   return best;
 }
 function think(){
