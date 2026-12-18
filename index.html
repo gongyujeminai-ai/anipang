@@ -87,7 +87,8 @@ details ul{margin:6px 0 8px;padding-left:18px}
 <li>무지개도 그 색 신수처럼 매칭되고, 터지면 같은 신수가 전부 터지는 것까지 계산해요.</li>
 <li>특수 블록을 쓰는 것도 이동 1회를 써요. 특수 블록 범위 안의 다른 특수 블록은 연쇄로 같이 터져요.</li>
 <li>매칭 없이 옮길 수도 있지만 콤보가 끊겨요. 그래서 다음 수가 훨씬 커질 때만 추천해요.</li>
-<li>점수: 터진 신수 1개당 20점. 한 번 움직여서 연쇄가 이어지면 단계별 배율이 붙어요(1단 ×1, 2단 ×2, 3단 ×4, 4단 ×8, 5단 ×12). 피버 중에는 전부 ×5.</li>
+<li>점수: 터진 신수 1개당 20점. 연쇄가 이어지면 단계별 배율이 붙어요(×1, ×2, ×4, ×8, ×12, 그다음부터 ×16). 특수 블록을 누르면 누른 순간은 ×1이고 그다음 연쇄부터 배율이 올라가요. 피버 중에는 전부 ×5.</li>
+<li>새로 떨어질 블록은 무작위로 64번 채워 보고, 우연히 이어지는 연쇄까지 평균 내서 비교해요. 그래서 많이 터뜨리는 수, 아래쪽을 터뜨리는 수가 피버 때 더 높게 나와요.</li>
 <li>피버 게이지: 터진 신수 1개당 1칸(특수 블록으로 터진 것도 같아요). 50칸이 차는 순간부터 바로 ×5가 붙고, 그다음 5번 이동 동안 이어져요.</li>
 <li>(점수·게이지 공식은 실제 플레이 녹화 영상의 점수 변화로 확인했어요.)</li>
 </ul></details>
@@ -213,8 +214,22 @@ function matches(B,Q){
   for(let r=0;r<N-1;r++)for(let c=0;c<N-1;c++){const i=r*N+c,t=E[i];if(t>=0&&E[i+1]===t&&E[i+N]===t&&E[i+N+1]===t){set.add(i);set.add(i+1);set.add(i+N);set.add(i+N+1)}}
   return{set,made};
 }
-const WM=k=>k<4?2**k:8+4*(k-3);
-function resolve(B,Q,init){
+/* 연쇄 배율: 1,2,4,8,12 다음부터 16에서 멈춰요. 특수 블록을 누른 경우는 누른 순간이 ×1, 그다음 단계부터 1,2,4… */
+const WM=k=>k<5?[1,2,4,8,12][k]:16;
+const WMa=(tap,k)=>tap?(k?WM(k-1):1):WM(k);
+function rng(seed){let s=(seed>>>0)||1;return()=>{s^=s<<13;s>>>=0;s^=s>>>17;s^=s<<5;s>>>=0;return s/4294967296}}
+/* 새로 떨어질 블록을 무작위로 채워 여러 번 해 보고, 우연한 연쇄로 평균 얼마나 더 받는지 계산해요 */
+function mcBonus(S,a,M,R){
+  let sp=0,sb=0;
+  for(let m=0;m<M;m++){
+    const B=S.b.slice(),Q=S.q.slice();let init;
+    if(a.k==='tap')init=[a.i];
+    else{[B[a.i],B[a.j]]=[B[a.j],B[a.i]];[Q[a.i],Q[a.j]]=[Q[a.j],Q[a.i]];init=matches(B,Q).set}
+    const r=resolve(B,Q,init,a.k==='tap',R);sp+=r.pts;sb+=r.total;
+  }
+  return[sp/M-a.pts,sb/M-a.total];
+}
+function resolve(B,Q,init,tap=false,rnd=null){
   let clear=new Set(init),total=0,chain=0,made=[],waves=[];
   for(let wave=0;wave<12;wave++){
     const q=[...clear].filter(i=>B[i]>=5),done=new Set();
@@ -231,13 +246,13 @@ function resolve(B,Q,init){
     for(let c=0;c<N;c++){
       const col=[],qq=[];
       for(let r=0;r<N;r++){const i=r*N+c;if(!clear.has(i)){col.push(B[i]);qq.push(Q[i])}}
-      while(col.length<N){col.unshift(-1);qq.unshift(-1)}
+      while(col.length<N){const t=rnd?rnd()*5|0:-1;col.unshift(t);qq.unshift(t)}
       for(let r=0;r<N;r++){B[r*N+c]=col[r];Q[r*N+c]=qq[r]}
     }
     const m=matches(B,Q);if(!m.set.size)break;
     made.push(...m.made);clear=m.set;
   }
-  return{total,chain,made,waves,pts:waves.reduce((t,w,k)=>t+w*WM(k),0)};
+  return{total,chain,made,waves,pts:waves.reduce((t,w,k)=>t+w*WMa(tap,k),0)};
 }
 function actions(S,free){
   const out=[];
@@ -252,7 +267,7 @@ function actions(S,free){
       const res=resolve(B,Q,m.set);res.made.push(...m.made);
       out.push({k:'swap',i,j,B,Q,...res});
     }
-    if(S.b[i]>=5){const B=S.b.slice(),Q=S.q.slice();out.push({k:'tap',i,B,Q,...resolve(B,Q,[i])})}
+    if(S.b[i]>=5){const B=S.b.slice(),Q=S.q.slice();out.push({k:'tap',i,B,Q,...resolve(B,Q,[i],true)})}
   }
   return out;
 }
@@ -264,7 +279,7 @@ function greedyTaps(S){
   const B=S.b.slice(),Q=S.q.slice(),out=[];
   for(let n=0;n<6;n++){
     let best=null;
-    for(let i=0;i<NN;i++)if(B[i]>=5){const B2=B.slice(),Q2=Q.slice(),r=resolve(B2,Q2,[i]);if(!best||r.pts>best.r.pts)best={r,B2,Q2}}
+    for(let i=0;i<NN;i++)if(B[i]>=5){const B2=B.slice(),Q2=Q.slice(),r=resolve(B2,Q2,[i],true);if(!best||r.pts>best.r.pts)best={r,B2,Q2}}
     if(!best)break;out.push(best.r.pts);B.splice(0,NN,...best.B2);Q.splice(0,NN,...best.Q2);
   }
   return out;
@@ -289,7 +304,7 @@ function step(S,a){
   let gain=0,g=S.g,fev=S.fever,started=false;
   if(!a){gain=AVG*(fev?5:1);if(!fev){g+=GAVG;if(g>=50){fev=true;started=true}}}
   else a.waves.forEach((w,k)=>{
-    gain+=w*WM(k)*(fev?5:1);
+    gain+=w*WMa(a.k==='tap',k)*(fev?5:1);
     if(!fev&&!a.free){g+=w;if(g>=50){fev=true;started=true}}
   });
   if(S.fever){N2.fl=S.fl-1;if(N2.fl<=0){N2.fever=false;N2.g=0}}
@@ -320,6 +335,9 @@ function think(){
   const D=Math.min(ml===null?3:Math.max(1,ml),3);
   const ev=(a,d)=>{const [n,g,mv]=step(S,a);return{...a,val:g+GAM*search(n,d,mv)+a.pts*.05+(a.i/N|0)*.01}};
   plan=cand.map(a=>ev(a,D-1));
+  plan.sort((p,q)=>q.val-p.val);
+  let seed=7;for(let i=0;i<NN;i++)seed=(seed*31+S.b[i]+2)>>>0;const R=rng(seed);
+  plan.slice(0,12).forEach(a=>{if(a.free)return;const[dp,db]=mcBonus(S,a,64,R);a.dp=dp;a.val+=dp*(S.fever?5:1)+(S.fever?0:db*1.5)});
   plan.sort((p,q)=>q.val-p.val);
   const top=plan[0];
   if(top&&top.free){
@@ -370,7 +388,8 @@ function overlay(){
 }
 function desc(m){
   const r=(m.i/N|0)+1,c=m.i%N+1,t=b[m.i];
-  const extra=[`약 ${m.total}칸 · 예상 +${(20*m.pts*(fever?5:1)).toLocaleString()}점`];
+  const mul=20*(fever?5:1),lo=m.pts*mul,av=Math.round((m.pts+Math.max(0,m.dp||0))*mul/10)*10;
+  const extra=[`약 ${m.total}칸 · 확정 +${lo.toLocaleString()}점`+(av>lo*1.1?` (운 좋은 연쇄 포함 평균 +${av.toLocaleString()})`:'')];
   if(m.waves.length>1)extra.push(`연쇄 ${m.waves.length}단`);
   if(m.chain>1)extra.push(`특수 블록 ${m.chain}개 연쇄`);
   const made=[...new Set(m.made)].map(k=>NAMES[k]);if(made.length)extra.push(`${made.join('·')} 생성`);
