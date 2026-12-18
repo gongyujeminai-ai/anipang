@@ -11,11 +11,21 @@
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,"Apple SD Gothic Neo",sans-serif;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 b,h1,.big{font-family:Jua,-apple-system,sans-serif;font-weight:400}
-main{max-width:640px;margin:0 auto;padding:12px}
-h1{font-size:26px;margin:2px 0 8px}
-.stage{position:relative;border-radius:14px;overflow:hidden;background:#000}
+main{max-width:640px;margin:0 auto;padding:6px 8px 12px}
+h1{font-size:18px;margin:0 0 4px}
+.stage{position:relative;border-radius:12px;overflow:hidden;background:#000}
 #cv{display:block;width:100%;touch-action:none}
-#banner{margin-top:8px;background:#5a3818;color:#fff7e6;border-radius:12px;padding:8px 12px;font-family:Jua,sans-serif;font-size:21px;line-height:1.25}
+.stage.zoom #cv{position:absolute;max-width:none}
+#zoom{position:absolute;top:6px;right:6px;z-index:2;min-height:32px;padding:0 10px;border:0;border-radius:10px;background:rgba(0,0,0,.55);color:#fff;font:inherit;font-size:13px}
+.bar{display:flex;gap:6px;margin-top:6px;align-items:stretch}
+.chip{display:flex;align-items:center;gap:2px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:2px 4px;flex:1}
+.chip span{font-size:11px;color:var(--mute);line-height:1.1;width:30px;text-align:center}
+.chip button{width:36px;height:38px;border:0;background:transparent;color:var(--ink);font-size:22px;padding:0}
+.chip b,.chip input{flex:1;width:100%;min-width:28px;height:38px;text-align:center;font-family:Jua,sans-serif;font-size:20px;border:0;background:transparent;color:var(--ink);display:flex;align-items:center;justify-content:center;padding:0}
+.chip.f{border-color:var(--gold)}
+#pause{flex:none;min-height:44px;padding:0 12px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;font:inherit;font-size:15px}
+#pause.on{background:var(--gold);color:#2a1a05;border-color:var(--gold)}
+#banner{margin-top:6px;background:#5a3818;color:#fff7e6;border-radius:12px;padding:8px 12px;font-family:Jua,sans-serif;font-size:21px;line-height:1.25}
 #banner small{display:block;font-family:-apple-system,sans-serif;font-size:13px;opacity:.9}
 #banner.fever{box-shadow:0 0 0 3px var(--gold)}
 #startBox{padding:40px 16px;text-align:center}
@@ -32,7 +42,8 @@ h1{font-size:26px;margin:2px 0 8px}
 .step button{width:44px;height:40px;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:10px;font-size:20px}
 .step input{width:70px;height:40px;text-align:center;font-size:18px;border:1px solid var(--line);background:#0c1409;color:var(--ink);border-radius:10px}
 .val{font-family:Jua,sans-serif;font-size:18px}
-#status{font-size:13px;color:var(--mute);margin:8px 2px 0}
+#status{font-size:13px;color:var(--mute);margin:6px 2px 0}
+#fstate{font-size:12px;color:var(--mute);margin:2px 2px 0}
 .gridWrap{margin-top:12px;background:#a8743f;padding:6px;border-radius:14px}
 #grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
 .cell{aspect-ratio:1;border:0;border-radius:8px;font-family:Jua,sans-serif;font-size:15px;display:flex;align-items:center;justify-content:center;color:#1a1208;padding:0}
@@ -51,26 +62,25 @@ details ul{margin:6px 0 8px;padding-left:18px}
 <body>
 <main>
 <h1>신수팡 실시간 추천기</h1>
-<div class="stage">
+<div class="stage" id="stage"><button type="button" id="zoom" hidden>전체 보기</button>
 <div id="startBox"><p>아이폰을 아이패드 위에 고정하고, 노란 격자 안에 게임판이, 격자 바로 위에 피버 게이지가 들어오게 비추세요.</p><button class="btn" id="start" type="button">카메라 켜기</button></div>
 <canvas id="cv" hidden></canvas>
 </div>
 <div id="banner" hidden>판을 찾는 중…</div>
 
-<div class="panel">
-<div class="row" style="margin:0"><span class="lbl">피버</span><div class="seg" id="fmode"><button type="button" data-m="auto" class="on">자동</button><button type="button" data-m="on">켜짐</button><button type="button" data-m="off">꺼짐</button></div></div>
-<div class="row" style="margin:0"><span class="lbl">상태</span><span class="val" id="fstate">게이지 읽는 중</span></div>
-<div class="row" style="margin:0"><span class="lbl">피버 남은</span><div class="step"><button type="button" id="flm" aria-label="피버 남은 횟수 줄이기">−</button><span class="val" id="flv" style="width:70px;text-align:center">0</span><button type="button" id="flp" aria-label="피버 남은 횟수 늘리기">+</button></div></div>
-<div class="row" style="margin:0"><span class="lbl">남은 이동</span><div class="step"><button type="button" id="mlm" aria-label="남은 이동 수 줄이기">−</button><input id="ml" type="number" inputmode="numeric" placeholder="모름" min="0" max="99" aria-label="남은 이동 수"><button type="button" id="mlp" aria-label="남은 이동 수 늘리기">+</button></div></div>
+<div class="bar">
+<div class="chip" id="fchip"><span>피버<br>남은</span><button type="button" id="flm" aria-label="피버 남은 횟수 줄이기">−</button><b id="flv">0</b><button type="button" id="flp" aria-label="피버 남은 횟수 늘리기">+</button></div>
+<div class="chip"><span>남은<br>이동</span><button type="button" id="mlm" aria-label="남은 이동 수 줄이기">−</button><input id="ml" type="number" inputmode="numeric" placeholder="?" min="0" max="99" aria-label="남은 이동 수"><button type="button" id="mlp" aria-label="남은 이동 수 늘리기">+</button></div>
+<button id="pause" type="button">일시정지</button>
 </div>
-
-<div class="row">
-<button class="ghost" id="pause" type="button">일시정지</button>
-<button class="ghost" id="reset" type="button">격자 초기화</button>
-</div>
-<p id="status">노란 점 네 개는 끌어서 판 모서리에 맞출 수 있어요. 한 번 맞추면 기억해요.</p>
+<p id="fstate">게이지 읽는 중</p>
+<p id="status">노란 점 네 개를 끌어서 판 모서리에 맞추세요. 맞추면 판 부분만 크게 보여 줘요.</p>
 <div class="gridWrap"><div id="grid"></div></div>
 <ol id="list"></ol>
+<details><summary>설정</summary>
+<div class="row"><span style="font-size:13px;color:var(--mute);width:64px">피버 판단</span><div class="seg" id="fmode"><button type="button" data-m="auto" class="on">자동</button><button type="button" data-m="on">켜짐</button><button type="button" data-m="off">꺼짐</button></div></div>
+<div class="row"><button class="ghost" id="reset" type="button">격자 초기화</button><button class="ghost" id="forget" type="button">학습한 내용 지우기</button></div>
+</details>
 <details><summary>계산에 쓰는 규칙 (공식 안내 기준)</summary><ul>
 <li>같은 신수 3개 이상 가로·세로 일렬, 또는 2×2 사각형이면 터져요.</li>
 <li>4개 일렬 → 가로/세로줄 블록(그 줄 전체 삭제), 5개 일렬 → 같은 신수 모두 블록(무지개), L·T·십자 → 폭탄(3×3 삭제).</li>
@@ -82,14 +92,12 @@ details ul{margin:6px 0 8px;padding-left:18px}
 <li>(점수·게이지 공식은 실제 플레이 녹화 영상의 점수 변화로 확인했어요.)</li>
 </ul></details>
 <details><summary>잘 쓰는 법</summary><ul>
-<li>폰을 거치대에 고정하고 격자를 한 번 맞추면 끝이에요. 피버 게이지 막대가 화면에 같이 보여야 피버를 자동으로 알아채요.</li>
-<li>남은 이동 수를 한 번 넣어 두면, 판이 바뀔 때마다 자동으로 1씩 줄어요. 어긋나면 −/+로 고치세요.</li>
+<li>폰을 거치대에 고정하고 격자를 한 번 맞추면 끝이에요. 피버 게이지 막대와 그 위 글자 줄까지 화면에 같이 보여야 피버를 정확히 알아채요(피버 때 막대가 환하게 빛나는 걸로 판단해서 49/50과 헷갈리지 않아요).</li>
+<li>새 판이 시작되면(게이지 0) 남은 이동을 50으로 자동으로 맞추고, 한 수마다 1씩 줄여요. 남은 수를 알아야 끝날 때 특수 블록을 남김없이 써요. 어긋나면 −/+로 고치세요.</li>
 <li>피버 남은 횟수가 화면의 "피버 N회"와 다르면 −/+로 맞춰 주세요.</li>
-<li>분홍 점선 원은 읽기가 확실하지 않은 칸이에요. 추천은 이런 칸이 끼면 점수를 깎아서 계산해요. 추천대로 했는데 안 터지면 자동으로 알아채고 그 칸들을 의심해요.</li>
-<li>잘못 읽은 칸은 일시정지 후 눌러서 고치세요. 고친 칸은 이 기기에서 학습돼서 다음부터 더 잘 읽어요.</li>
+<li>잘못 읽은 칸은 일시정지 후 카메라 화면의 그 칸을 바로 눌러서 고치세요(누를 때마다 종류가 바뀌어요). 고친 칸은 이 기기에서 학습돼서 다음부터 더 잘 읽어요.</li>
 <li>새로 떨어질 블록은 알 수 없어서, 그 부분은 평균값으로 어림해요.</li>
 </ul>
-<button class="ghost" id="forget" type="button">학습한 내용 지우기</button>
 </details>
 </main>
 <script>
@@ -114,7 +122,8 @@ const cv=$('cv'),ctx=cv.getContext('2d');
 const base=document.createElement('canvas'),bctx=base.getContext('2d',{willReadFrequently:true});
 const video=document.createElement('video');video.muted=true;video.playsInline=true;video.setAttribute('playsinline','');video.setAttribute('muted','');
 let b=new Array(NN).fill(0),qc=new Array(NN).fill(4),unsure=[],feats=[],plan=[],pix=null,corners=null,drag=-1,running=false,paused=false,wake=null;
-let lastRec=null,lastSig='',stableSig='',stableB=null,gauge=null,fmode='auto',fever=false,feverLeft=0,prevFull=false,edited=new Set();
+let lastSig='',stableSig='',stableB=null,gauge=null,fmode='auto',fever=false,feverLeft=0,prevFull=false,edited=new Set();
+let lastCountTick=-99,glowStart=-99,skipDec=-99,lastStableTick=0,feverEndTick=-99,pendingThink=false,rawH=[],bnd=0,glow=null,glowOn=0,glowOff=0,armed=true,offTick=-99,savedFL=0,movesSinceOff=0,tickN=0,noBoardN=0,autoArm=true,autoML=false,prevStable=null,lastChangeTick=-99,lastCounted=null,badPairs=new Set(),lastRec=null;
 const KEY='sinsu-live-corners';
 const defCorners=()=>{const a=cv.width*.4/cv.height;return[[.1,.5-a],[.9,.5-a],[.9,.5+a],[.1,.5+a]]};
 const loadC=()=>{try{const s=JSON.parse(localStorage.getItem(KEY));if(Array.isArray(s)&&s.length===4)return s}catch(e){}return null};
@@ -154,25 +163,29 @@ function knn(x){
   return[k,m/tot,Math.sqrt(best[0][0])];
 }
 function rainbowColor(x){let k=4,bd=1e9;CENT.forEach((c,j)=>{let d=0;CB.forEach((bb,i)=>{for(let q=0;q<3;q++){const e=x[bb*3+q]-c[i*3+q];d+=e*e}});if(d<bd){bd=d;k=j}});return k}
-let hist=[],conf=new Array(NN).fill(1),suspect=new Set();
 function readBoard(){
   const W=cv.width,H=cv.height,C=px();
-  feats=[];const cur=[];
+  feats=[];unsure=[];const nds=[];
   for(let r=0;r<N;r++)for(let c=0;c<N;c++){
-    const x=cellFeat(r,c,C,W,H),[k,sh,nd]=knn(x);
-    feats.push(x);cur.push({k,c:sh*Math.max(.3,Math.min(1,1-(nd-25)/40)),q:k===8?rainbowColor(x):k});
+    const x=cellFeat(r,c,C,W,H),[k,conf,nd]=knn(x),i=r*N+c;
+    feats.push(x);b[i]=k;unsure.push(conf<.67);qc[i]=k===8?rainbowColor(x):k;nds.push(nd);
   }
-  if(hist.length){let d=0;for(let i=0;i<NN;i++)if(cur[i].k!==b[i])d++;if(d>=6)hist=[]}
-  hist.push(cur);if(hist.length>4)hist.shift();
-  unsure=[];
-  for(let i=0;i<NN;i++){
-    const cnt={};hist.forEach(h=>{const e=h[i];cnt[e.k]=(cnt[e.k]||0)+e.c});
-    let k=0,m=-1,tot=0;for(const t in cnt){tot+=cnt[t];if(cnt[t]>m){m=cnt[t];k=+t}}
-    const last=hist.filter(h=>h[i].k===k).pop()[i];
-    b[i]=k;qc[i]=k===8?last.q:k;
-    conf[i]=(m/tot)*(m/hist.length)*(suspect.has(i)?.5:1);
-    unsure.push(conf[i]<.6);
+  nds.sort((p,q)=>p-q);bnd=nds[NN>>1];
+  rawH.push({b:b.slice(),q:qc.slice(),u:unsure.slice()});if(rawH.length>3)rawH.shift();
+  if(rawH.length===3)for(let i=0;i<NN;i++){
+    const x=rawH[0].b[i],y=rawH[1].b[i],z=rawH[2].b[i];
+    const k=(y===z||x===z)?z:(x===y?x:z),h=[2,1,0].map(t=>rawH[t]).find(h=>h.b[i]===k);
+    b[i]=k;qc[i]=h.q[i];unsure[i]=h.u[i]||!(x===y&&y===z);
   }
+}
+/* 피버 빛: 피버 중에는 게이지 막대 위아래가 넓게 환하게 빛나요(49/50과 구별돼요) */
+function readGlow(){
+  const W=cv.width,H=cv.height,C=px();
+  const row=v=>{let t=0;for(let k=0;k<30;k++){const p=pt(.15+.7*k/29,v/N,C),x=Math.round(p[0]),y=Math.round(p[1]);if(x<0||y<0||x>=W||y>=H)return NaN;const q=(y*W+x)*4;t+=lab(pix[q],pix[q+1],pix[q+2])[0]}return t/30};
+  let ref=0;for(let k=0;k<6;k++)ref+=row(-.95-.05*k)/6;
+  if(isNaN(ref))return null;
+  let n=0;for(let k=0;k<15;k++){const r=row(-.2-.05*k);if(isNaN(r))return null;if(r>ref+18&&r>52)n++}
+  return n>=6;
 }
 function readGauge(){
   const W=cv.width,H=cv.height,C=px(),S=100;let last=-1;
@@ -236,17 +249,16 @@ function actions(S,free){
       const B=S.b.slice(),Q=S.q.slice();[B[i],B[j]]=[B[j],B[i]];[Q[i],Q[j]]=[Q[j],Q[i]];
       const m=matches(B,Q);
       if(!m.set.size){if(free)out.push({k:'swap',free:true,i,j,B,Q,total:0,chain:0,made:[],waves:[],pts:0});continue}
-      const cells=[...m.set];const res=resolve(B,Q,m.set);res.made.push(...m.made);
-      out.push({k:'swap',i,j,B,Q,cells,...res});
+      const res=resolve(B,Q,m.set);res.made.push(...m.made);
+      out.push({k:'swap',i,j,B,Q,...res});
     }
     if(S.b[i]>=5){const B=S.b.slice(),Q=S.q.slice();out.push({k:'tap',i,B,Q,...resolve(B,Q,[i])})}
   }
   return out;
 }
 const SPV=t=>t===7?9:t===8?8:7;
-const SPT={5:9,6:9,7:10,8:12},KAP=1;
 const nSpec=B=>B.reduce((t,x)=>t+(x>=5?1:0),0);
-const tapOK=(S,a)=>a.k!=='tap'||S.fever||(S.ml!==null&&S.ml<=nSpec(S.b)+1)||(S.g+a.total>=50&&(S.ml===null||S.ml>=6));
+const tapOK=(S,a)=>a.k!=='tap'||S.fever||(S.ml!==null&&S.ml<=nSpec(S.b)+2)||(S.g+a.total>=50&&(S.ml===null||S.ml>=6));
 let AVG=5;const GAM=.85,GAVG=4.5;
 function greedyTaps(S){
   const B=S.b.slice(),Q=S.q.slice(),out=[];
@@ -258,8 +270,8 @@ function greedyTaps(S){
   return out;
 }
 const sum=a=>a.reduce((t,x)=>t+x,0);
-function terminal(S,extra=[]){
-  let taps=greedyTaps(S).concat(extra);
+function terminal(S,extra=0){
+  let taps=greedyTaps(S);if(extra)taps.push(extra);
   taps=taps.filter(t=>t>AVG).sort((p,q)=>q-p);
   let ml=S.ml===null?30:S.ml;if(ml<=0)return 0;
   let g=S.g,fev=S.fever,fl=S.fl;const slots=[];
@@ -275,15 +287,15 @@ function terminal(S,extra=[]){
 function step(S,a){
   const N2={b:a?a.B:S.b,q:a?a.Q:S.q,g:S.g,fever:S.fever,fl:S.fl,ml:S.ml===null?null:S.ml-1};
   let gain=0,g=S.g,fev=S.fever,started=false;
-  if(!a){gain=AVG*(fev?5:1);if(!fev){gain+=GAVG*KAP;g+=GAVG;if(g>=50){fev=true;started=true}}}
+  if(!a){gain=AVG*(fev?5:1);if(!fev){g+=GAVG;if(g>=50){fev=true;started=true}}}
   else a.waves.forEach((w,k)=>{
     gain+=w*WM(k)*(fev?5:1);
-    if(!fev&&!a.free){gain+=w*KAP;g+=w;if(g>=50){fev=true;started=true}}
+    if(!fev&&!a.free){g+=w;if(g>=50){fev=true;started=true}}
   });
   if(S.fever){N2.fl=S.fl-1;if(N2.fl<=0){N2.fever=false;N2.g=0}}
   else if(started){N2.fever=true;N2.fl=5;N2.g=50}
   else N2.g=g;
-  const madeV=a?a.made.map(k=>SPT[k]):[];
+  const madeV=a?a.made.reduce((t,k)=>t+SPV(k),0)*.7:0;
   return[N2,gain,madeV];
 }
 function search(S,d,madeV){
@@ -292,7 +304,7 @@ function search(S,d,madeV){
   const sw=acts.filter(a=>a.k==='swap').sort((p,q)=>q.pts-p.pts).slice(0,3);
   acts=sw.concat(acts.filter(a=>a.k==='tap'&&tapOK(S,a)));
   let best=-1e9;
-  for(const a of acts.concat([null])){const [n,g,mv]=step(S,a);const v=g+GAM*search(n,d-1,madeV.concat(mv));if(v>best)best=v}
+  for(const a of acts.concat([null])){const [n,g,mv]=step(S,a);const v=g+GAM*search(n,d-1,madeV+mv);if(v>best)best=v}
   return best;
 }
 function think(){
@@ -302,13 +314,11 @@ function think(){
   const sw=acts.filter(a=>a.k==='swap'&&!a.free).sort((p,q)=>q.pts-p.pts);
   const top3=sw.slice(0,3).map(a=>a.pts);AVG=Math.max(4,Math.min(7,top3.length?top3[Math.floor(top3.length/2)]:4));
   const taps=acts.filter(a=>a.k==='tap');
-  let cand=sw.slice(0,8).concat(taps.filter(a=>tapOK(S,a)));
+  const ok=a=>a.k!=='swap'||!badPairs.has(Math.min(a.i,a.j)+','+Math.max(a.i,a.j));
+  let cand=sw.filter(ok).slice(0,8).concat(taps.filter(a=>tapOK(S,a)));
   if(!cand.length)cand=taps.length?taps:acts.filter(a=>a.free).slice(0,8);
   const D=Math.min(ml===null?3:Math.max(1,ml),3);
-  const ev=(a,d)=>{const [n,g,mv]=step(S,a);const v=g+GAM*search(n,d,mv);
-    const inv=a.k==='tap'?[a.i]:[a.i,a.j,...(a.cells||[])];let p=1;new Set(inv).forEach(i=>{p*=Math.max(.2,Math.min(1,conf[i]))});
-    const waste=g+AVG*(S.fever?5:1)*1.5;
-    return{...a,p,val:v-(1-p)*waste+a.pts*.05+(a.i/N|0)*.01}};
+  const ev=(a,d)=>{const [n,g,mv]=step(S,a);return{...a,val:g+GAM*search(n,d,mv)+a.pts*.05+(a.i/N|0)*.01}};
   plan=cand.map(a=>ev(a,D-1));
   plan.sort((p,q)=>q.val-p.val);
   const top=plan[0];
@@ -328,8 +338,6 @@ function overlay(){
   ctx.lineCap='round';ctx.lineJoin='round';ctx.lineWidth=lw;ctx.strokeStyle='rgba(255,201,40,.8)';
   for(let k=0;k<=N;k++){line(pt(k/N,0,C),pt(k/N,1,C));line(pt(0,k/N,C),pt(1,k/N,C))}
   ctx.setLineDash([lw*3,lw*3]);ctx.strokeStyle='rgba(255,201,40,.55)';line(pt(-.07,-.62/N,C),pt(1.07,-.62/N,C));ctx.setLineDash([]);
-  {const d0=Math.hypot(C[1][0]-C[0][0],C[1][1]-C[0][1])/N;ctx.setLineDash([lw*2,lw*2]);ctx.lineWidth=lw*1.5;ctx.strokeStyle='#ff8ad8';
-   for(let i=0;i<NN;i++)if(unsure[i]){const p=ctr(i,C);ctx.beginPath();ctx.arc(p[0],p[1],d0*.3,0,7);ctx.stroke()}ctx.setLineDash([])}
   const m=plan[0];
   if(m){
     const a=ctr(m.i,C),d=Math.hypot(C[1][0]-C[0][0],C[1][1]-C[0][1])/N;
@@ -348,6 +356,15 @@ function overlay(){
       ctx.strokeText('탭!',a[0],a[1]-d*.55);ctx.fillText('탭!',a[0],a[1]-d*.55);
     }
   }
+  if(paused){
+    const d=Math.hypot(C[1][0]-C[0][0],C[1][1]-C[0][1])/N,r=d*.2;
+    ctx.font=`${Math.round(d*.26)}px Jua, sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';
+    for(let i=0;i<NN;i++){const q=ctr(i,C),x=q[0],y=q[1]+d*.28,t=b[i];
+      ctx.fillStyle=t===8?FILL[qc[i]]:FILL[t];ctx.strokeStyle=edited.has(i)?'#ffc928':'#fff';ctx.lineWidth=lw*(edited.has(i)?2:1);
+      ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();ctx.stroke();
+      ctx.fillStyle=t===0||t===7?'#fff':'#1a1208';ctx.fillText(SHORT[t],x,y+1)}
+    ctx.textBaseline='alphabetic';
+  }
   ctx.fillStyle='#ffc928';ctx.strokeStyle='#2a1a05';ctx.lineWidth=lw;
   C.forEach(p=>{ctx.beginPath();ctx.arc(p[0],p[1],W/34,0,7);ctx.fill();ctx.stroke()});
 }
@@ -356,7 +373,6 @@ function desc(m){
   const extra=[`약 ${m.total}칸 · 예상 +${(20*m.pts*(fever?5:1)).toLocaleString()}점`];
   if(m.waves.length>1)extra.push(`연쇄 ${m.waves.length}단`);
   if(m.chain>1)extra.push(`특수 블록 ${m.chain}개 연쇄`);
-  if(m.p!==undefined&&m.p<.7)extra.push('판 읽기 확실도 낮음');
   const made=[...new Set(m.made)].map(k=>NAMES[k]);if(made.length)extra.push(`${made.join('·')} 생성`);
   if(m.k==='tap')return{main:`${r}행 ${c}열 ${NAMES[t]} 누르기`,sub:extra.join(' · ')};
   const down=m.j-m.i===N;
@@ -382,38 +398,62 @@ function render(){
   if(m){const d=desc(m);bn.append(d.main);const sm=document.createElement('small');sm.textContent=[d.sub,reason(m)].filter(Boolean).join(' · ');bn.append(sm)}
   else bn.textContent='둘 수 있는 수가 없어요 · 판이 격자 안에 있는지 확인하세요';
   $('list').innerHTML=plan.slice(0,4).map((mv,k)=>{const d=desc(mv);return`<li><b>${k+1}. ${d.main}</b><small>${d.sub}</small></li>`}).join('');
-  $('fstate').textContent=(gauge===null?'게이지 안 보임':`게이지 ≈${gauge}/50`)+(fever?' · 피버 중':'');
-  $('flv').textContent=fever?Math.max(0,feverLeft):0;
+  $('fstate').textContent=(gauge===null?'게이지 안 보임':`게이지 ≈${gauge}/50`)+(fever?' · 피버 중':'')+($('ml').value!==''?` · 남은 이동 ${$('ml').value}`:'');
+  $('flv').textContent=fever?Math.max(0,feverLeft):0;$('fchip').classList.toggle('f',fever);
 }
-function updateFever(full){
-  if(fmode==='on'){if(!fever){fever=true;feverLeft=5}}
-  else if(fmode==='off')fever=false;
-  else{if(full&&!prevFull&&!fever){fever=true;feverLeft=5}if(!full&&gauge!==null&&gauge<40)fever=false}
-  prevFull=!!full;
+function updateFever(){
+  if(fmode==='on'){if(!fever){fever=true;feverLeft=5}return}
+  if(fmode==='off'){fever=false;return}
+  if(glow===null){
+    const full=gauge!==null&&gauge>=50;
+    if(full&&!prevFull&&!fever){fever=true;feverLeft=5}
+    if(gauge!==null&&gauge<40)fever=false;
+    prevFull=full;return;
+  }
+  if(glow){if(!glowOn)glowStart=tickN;glowOn++;glowOff=0}else{glowOff++;glowOn=0;if(glowOff>=3)armed=true}
+  if(!fever&&armed&&glowOn>=2){
+    const resume=tickN-offTick<=17&&movesSinceOff===0&&savedFL>0;
+    fever=true;feverLeft=resume?savedFL:5;
+    if(!resume&&lastCountTick<glowStart)skipDec=tickN;
+  }else if(fever&&glowOff>=4){fever=false;offTick=tickN;feverEndTick=tickN;savedFL=feverLeft;movesSinceOff=0}
 }
 function onMove(){
-  const el=$('ml');if(el.value!=='')el.value=Math.max(0,+el.value-1);
-  if(fever){feverLeft--;if(feverLeft<=0&&fmode!=='on'){fever=false}}
+  const el=$('ml'),rec={ml:el.value,fever,feverLeft};
+  if(el.value!=='')el.value=Math.max(0,+el.value-1);
+  movesSinceOff++;lastCountTick=tickN;
+  if(fever&&tickN-skipDec<=10){skipDec=-99;rec.skip=true}
+  else if(fever){feverLeft--;if(feverLeft<=0&&fmode!=='on'){fever=false;armed=false;feverEndTick=tickN}}
+  return rec;
 }
+function undoMove(rec){
+  $('ml').value=rec.ml;if(rec.skip)skipDec=tickN;if(fmode==='auto'||rec.fever){fever=rec.fever;feverLeft=rec.feverLeft}
+}
+const dcount=(x,y)=>{let d=0;for(let i=0;i<NN;i++)if(x[i]!==y[i])d++;return d};
 function tick(){
   if(!running)return;
   if(!paused&&cv.width){
     pix=bctx.getImageData(0,0,base.width,base.height).data;
-    readBoard();gauge=readGauge();
+    readBoard();gauge=readGauge();glow=readGlow();tickN++;
     const sig=b.join(',');
+    if(tickN-lastStableTick>57)autoArm=true;
     if(sig===lastSig&&sig!==stableSig){
       if(stableB){
         const ch=[];for(let i=0;i<NN;i++)if(stableB[i]!==b[i])ch.push(i);
-        if(ch.length>=4){onMove();suspect.clear()}
+        if(lastCounted&&prevStable&&dcount(prevStable,b)<=2&&tickN-lastChangeTick<=12){undoMove(lastCounted);lastCounted=null}
+        else if(ch.length>=4&&(ch.length>=8||ch[0]<N)){lastCounted=onMove();badPairs.clear();if(ch.length>=35&&gauge!==null&&gauge<=2&&!fever&&tickN-feverEndTick>20)autoArm=true}
         else if(ch.length===2&&stableB[ch[0]]===b[ch[1]]&&stableB[ch[1]]===b[ch[0]]&&(ch[1]-ch[0]===1||ch[1]-ch[0]===N)){
-          onMove();
-          if(lastRec&&lastRec.k==='swap'){[lastRec.i,lastRec.j,...(lastRec.cells||[])].forEach(i=>suspect.add(i));
-            $('status').textContent='방금 이동은 안 터졌어요. 판을 잘못 읽은 칸이 있을 수 있어요(분홍 점선). 일시정지 후 확인해 주세요.'}
-        }
+          lastCounted=onMove();
+          if(lastRec&&lastRec.k==='swap'&&!lastRec.free&&Math.min(lastRec.i,lastRec.j)===ch[0]&&Math.max(lastRec.i,lastRec.j)===ch[1]){
+            badPairs.add(ch[0]+','+ch[1]);$('status').textContent='방금 이동은 안 터진 것 같아요. 그 칸을 잘못 읽었을 수 있어서 같은 수는 다시 추천하지 않아요. 일시정지하고 칸을 눌러 고쳐 주면 더 정확해져요.'}
+        }else lastCounted=null;
+        prevStable=stableB;lastChangeTick=tickN;
       }
-      stableB=b.slice();stableSig=sig;
-      updateFever(gauge!==null&&gauge>=49);think();render();
-    }else if(sig===stableSig){const was=fever;updateFever(gauge!==null&&gauge>=49);if(was!==fever){think();render()}else{$('fstate').textContent=(gauge===null?'게이지 안 보임':`게이지 ≈${gauge}/50`)+(fever?' · 피버 중':'');$('flv').textContent=fever?Math.max(0,feverLeft):0}}
+      if($('ml').value==='0')autoArm=true;
+      if(($('ml').value===''||autoML)&&autoArm&&gauge!==null&&gauge<=2&&!fever){$('ml').value=50;autoML=true;autoArm=false;$('status').textContent='새 판을 찾았어요. 남은 이동을 50으로 맞추고 한 수마다 1씩 줄여요. 틀리면 − + 로 고쳐 주세요.'}
+      updateFever();
+      stableB=b.slice();stableSig=sig;lastStableTick=tickN;pendingThink=false;
+      think();render();
+    }else{const was=fever;updateFever();if(sig===stableSig)lastStableTick=tickN;if(was!==fever)pendingThink=true;if(pendingThink&&sig===stableSig){pendingThink=false;think();render()}else{$('fstate').textContent=(gauge===null?'게이지 안 보임':`게이지 ≈${gauge}/50`)+(fever?' · 피버 중':'')+($('ml').value!==''?` · 남은 이동 ${$('ml').value}`:'');$('flv').textContent=fever?Math.max(0,feverLeft):0}}
     lastSig=sig;
   }
   setTimeout(tick,350);
@@ -421,9 +461,24 @@ function tick(){
 function fit(){
   const vw=video.videoWidth,vh=video.videoHeight;if(!vw)return false;
   const s=Math.min(1,960/Math.max(vw,vh)),w=Math.round(vw*s),h=Math.round(vh*s);
-  if(cv.width!==w||cv.height!==h){cv.width=base.width=w;cv.height=base.height=h;corners=loadC()||defCorners()}
+  if(cv.width!==w||cv.height!==h){cv.width=base.width=w;cv.height=base.height=h;const sv=loadC();corners=sv||defCorners();zoomOn=!!sv;applyView()}
   return true;
 }
+let zoomOn=false;
+function applyView(){
+  const st=$('stage');if(!cv.width||cv.hidden)return;
+  $('zoom').hidden=false;$('zoom').textContent=zoomOn?'전체 보기':'판 확대';
+  if(!zoomOn){st.classList.remove('zoom');st.style.height='';cv.style.width='';cv.style.left='';cv.style.top='';return}
+  const C=px();let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+  for(const u of[-.06,1.06])for(const v of[-1.6/N,1+.2/N]){const p=pt(u,v,C);x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1])}
+  x0=Math.max(0,x0);y0=Math.max(0,y0);x1=Math.min(cv.width,x1);y1=Math.min(cv.height,y1);
+  if(x1-x0<20||y1-y0<20){zoomOn=false;return applyView()}
+  const W=st.clientWidth,maxH=Math.max(240,window.innerHeight*.52),k=Math.min(W/(x1-x0),maxH/(y1-y0));
+  st.classList.add('zoom');st.style.height=Math.round((y1-y0)*k)+'px';
+  cv.style.width=Math.round(cv.width*k)+'px';cv.style.left=Math.round((W-(x1-x0)*k)/2-x0*k)+'px';cv.style.top=Math.round(-y0*k)+'px';
+}
+window.addEventListener('resize',()=>applyView());
+$('zoom').addEventListener('click',()=>{zoomOn=!zoomOn;applyView()});
 function loop(){
   if(!running)return;
   if(fit()){if(!paused)bctx.drawImage(video,0,0,base.width,base.height);ctx.drawImage(base,0,0);overlay()}
@@ -450,10 +505,10 @@ function saveLearn(){
 }
 $('pause').addEventListener('click',()=>{
   paused=!paused;$('pause').textContent=paused?'다시 시작':'일시정지';$('pause').classList.toggle('on',paused);
-  if(!paused){if(edited.size){const n=edited.size;saveLearn();$('status').textContent=`고친 ${n}칸을 학습했어요.`}lastSig='';stableSig=''}
-  else $('status').textContent='칸을 눌러서 고치면 바로 다시 계산하고, 다시 시작할 때 학습해요.';
+  if(!paused){if(edited.size){const n=edited.size;saveLearn();$('status').textContent=`고친 ${n}칸을 학습했어요.`}lastSig='';stableSig='';rawH=[]}
+  else $('status').textContent='카메라 화면에서 틀린 칸을 바로 누르세요. 누를 때마다 종류가 바뀌고, 다시 시작할 때 학습해요.';
 });
-$('reset').addEventListener('click',()=>{if(!cv.width)return;corners=defCorners();saveC();lastSig='';stableSig=''});
+$('reset').addEventListener('click',()=>{if(!cv.width)return;corners=defCorners();saveC();zoomOn=false;applyView();lastSig='';stableSig=''});
 $('forget').addEventListener('click',()=>{learn=[];try{localStorage.removeItem('sinsu-learn')}catch(e){}rebuild();$('status').textContent='학습한 내용을 지웠어요.'});
 $('fmode').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;fmode=t.dataset.m;[...$('fmode').children].forEach(x=>x.classList.toggle('on',x===t));if(fmode==='auto'){fever=false;prevFull=false}updateFever(gauge!==null&&gauge>=49);think();render()});
 $('mlm').addEventListener('click',()=>{const el=$('ml');el.value=el.value===''?50:Math.max(0,+el.value-1);think();render()});
@@ -466,10 +521,15 @@ const evPt=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)/r.wi
 cv.addEventListener('pointerdown',e=>{
   const p=evPt(e),C=px(),scale=cv.width/cv.getBoundingClientRect().width;
   let bi=-1,bd=1e9;C.forEach((c,i)=>{const d=Math.hypot(c[0]-p[0],c[1]-p[1]);if(d<bd){bd=d;bi=i}});
-  if(bd<56*scale){drag=bi;cv.setPointerCapture(e.pointerId);e.preventDefault()}
+  if(bd<56*scale){drag=bi;cv.setPointerCapture(e.pointerId);e.preventDefault();return}
+  let ci=-1,cd=1e9;for(let i=0;i<NN;i++){const q=ctr(i,C),d=Math.hypot(q[0]-p[0],q[1]-p[1]);if(d<cd){cd=d;ci=i}}
+  const cell=Math.hypot(C[1][0]-C[0][0],C[1][1]-C[0][1])/N;
+  if(ci<0||cd>cell*.7)return;
+  if(!paused){$('status').textContent='칸을 고치려면 먼저 일시정지를 누르세요.';return}
+  e.preventDefault();b[ci]=(b[ci]+1)%9;qc[ci]=b[ci]===8?4:b[ci];unsure[ci]=false;edited.add(ci);think();render();
 });
 cv.addEventListener('pointermove',e=>{if(drag<0)return;const p=evPt(e);corners[drag]=[Math.min(1,Math.max(0,p[0]/cv.width)),Math.min(1,Math.max(0,p[1]/cv.height))]});
-const end=()=>{if(drag<0)return;drag=-1;saveC();lastSig='';stableSig='';if(paused){pix=bctx.getImageData(0,0,base.width,base.height).data;readBoard();gauge=readGauge();think();render()}};
+const end=()=>{if(drag<0)return;drag=-1;saveC();zoomOn=true;applyView();lastSig='';stableSig='';rawH=[];if(paused){pix=bctx.getImageData(0,0,base.width,base.height).data;readBoard();gauge=readGauge();think();render()}};
 cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
 $('grid').addEventListener('click',e=>{
   const bt=e.target.closest('.cell');if(!bt)return;
